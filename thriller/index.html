@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thriller & Psycho-Survival</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: nächtliches Kinoprogramm, knapp und spannend
+   IDEA: eine Abhak-Liste wie ein Filmtagebuch / Videotheken-Regal bei Nacht
+   PICTURE: das Plakat-Regal selbst, jede Karte mit großem Haken
+   COLOUR+TYPE: fast schwarz, Blutrot als Akzent, Grün für „geschaut“; Oswald + Inter
+   LAYOUT: Kopf mit Fortschritt, klebende Filterleiste, Kartenliste */
+:root{color-scheme:dark;--bg:#0b0b0d;--panel:#16161a;--line:#26262c;--ink:#ecebe8;--mut:#9a98a0;--red:#e0262e;--ok:#2fbf71}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+button,select,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.hd{padding:28px max(4vw,16px) 18px;background:radial-gradient(120% 140% at 0% 0%,#3a0d10 0%,#0b0b0d 60%)}
+.hd h1{font:700 clamp(30px,6vw,48px)/1.05 Oswald,sans-serif;margin:0 0 6px;text-wrap:balance;letter-spacing:.01em}
+.hd p{margin:0;color:var(--mut);max-width:62ch}
+.prog{margin-top:18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.bar{flex:1 1 220px;height:10px;border-radius:9px;background:#24242a;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .4s}
+.cnt{font:600 15px Inter;white-space:nowrap}
+.cnt b{font:700 22px Oswald;color:var(--ok)}
+.save{font-size:13px;color:var(--mut)}
+</style>
+<header class="hd">
+  <h1>Thriller &amp; Psycho-Survival</h1>
+  <p>Alle Thriller aus deinem Filmkatalog plus Survival-Horror – mit Haken für „geschaut“.</p>
+  <div class="prog"><div class="bar"><i id="bar"></i></div><div class="cnt"><b id="seenN">0</b> von <span id="allN">…</span> geschaut</div><span class="save" id="save">Lade …</span></div>
+</header>
+
+<style>
+.tools{position:sticky;top:0;z-index:5;background:rgba(11,11,13,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px max(4vw,16px)}
+.tabs,.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.tabs::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+.tab,.chip{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:22px;padding:8px 14px;min-height:40px;cursor:pointer;white-space:nowrap}
+.tab[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+.chip[aria-pressed=true]{border-color:var(--ink);background:#2a2a30}
+.row2{display:flex;gap:8px;margin:8px 0}
+.row2 input{flex:1;font-size:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px}
+.row2 select{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 10px;min-height:44px;max-width:44%}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.tab small{opacity:.7;margin-left:4px}
+</style>
+<nav class="tools" aria-label="Filter">
+  <div class="tabs" id="tabs"></div>
+  <div class="row2"><input id="q" type="search" placeholder="Titel, Regie, Darsteller suchen …" autocomplete="off">
+    <select id="sort" aria-label="Sortierung"><option value="rec">Empfohlen</option><option value="vote">Beste Bewertung</option><option value="new">Neueste zuerst</option><option value="old">Älteste zuerst</option><option value="az">A–Z</option></select></div>
+  <div class="chips" id="chips">
+    <button class="chip" data-f="open" aria-pressed="false">Noch nicht geschaut</button>
+    <button class="chip" data-f="seen" aria-pressed="false">Geschaut</button>
+    <button class="chip" data-f="abo" aria-pressed="false">Im Abo</button>
+    <button class="chip" data-f="free" aria-pressed="false">Kostenlos</button>
+    <button class="chip" data-f="true" aria-pressed="false">Wahre Begebenheit</button>
+  </div>
+</nav>
+
+<style>
+main{padding:16px max(4vw,16px) 40px;max-width:1240px;margin:0 auto}
+.info{color:var(--mut);font-size:14px;margin:0 0 12px}
+.list{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr))}
+.card{display:grid;grid-template-columns:118px minmax(0,1fr);gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;transition:border-color .2s,opacity .2s}
+.card.done{border-color:rgba(47,191,113,.55)}
+.card.done .poster{opacity:.55}
+.poster{position:relative;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:#222 linear-gradient(160deg,#2c1013,#111);align-self:start}
+.poster .ph{position:absolute;inset:0;display:grid;place-items:center;padding:8px;text-align:center;font:600 13px Oswald;color:#bbb}
+.poster i{position:absolute;inset:0;background-repeat:no-repeat}
+.top{display:flex;gap:10px;align-items:flex-start}
+.top h2{flex:1;margin:0;font:700 20px/1.15 Oswald;letter-spacing:.01em}
+.top h2 small{display:block;font:400 13px Inter;color:var(--mut);margin-top:3px}
+.chk{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font-size:11px;color:var(--mut);min-width:52px}
+.chk input{position:absolute;opacity:0;width:1px;height:1px}
+.box{width:40px;height:40px;border-radius:10px;border:2px solid #55545c;display:grid;place-items:center;transition:all .15s}
+.box svg{width:24px;height:24px;stroke:#fff;stroke-width:3.2;fill:none;opacity:0;transform:scale(.6);transition:all .15s}
+.chk input:checked+.box{background:var(--ok);border-color:var(--ok)}
+.chk input:checked+.box svg{opacity:1;transform:none}
+.chk input:focus-visible+.box{outline:2px solid #fff;outline-offset:2px}
+.chk input:checked~span{color:var(--ok);font-weight:600}
+.meta{color:var(--mut);font-size:13px;margin:6px 0}
+.meta .r{color:#f5c518;font-weight:600}
+.badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:6px;background:#2a1215;color:#ff8a8f;margin-right:4px}
+.ov{margin:6px 0;font-size:14px}
+.ov p{margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ov.open p{display:block}
+.more{background:none;border:0;color:var(--mut);padding:4px 0;cursor:pointer;text-decoration:underline;font-size:13px}
+.ppl{font-size:13px;color:var(--mut);margin:4px 0}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:6px 12px;border-radius:10px;background:#24242a;text-decoration:none;font-size:13px;font-weight:600}
+.btn.yt{background:var(--red);color:#fff}
+.st{border-top:1px solid var(--line);margin-top:8px;padding-top:8px;font-size:13px}
+.st div{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}
+.st b{font-weight:600;white-space:nowrap}
+.pv{display:inline-flex;align-items:center;gap:5px;background:#202026;border-radius:8px;padding:3px 7px 3px 3px;white-space:nowrap}
+.pv img{width:20px;height:20px;border-radius:5px}
+.no{color:var(--mut)}
+@media(max-width:520px){.card{grid-template-columns:92px minmax(0,1fr);gap:11px;padding:10px}.top h2{font-size:18px}}
+#more{display:block;margin:20px auto;min-height:44px;padding:0 22px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.empty{padding:40px 0;text-align:center;color:var(--mut)}
+footer{border-top:1px solid var(--line);padding:22px max(4vw,16px) 40px;color:var(--mut);font-size:12px;max-width:1240px;margin:0 auto}
+</style>
+<main>
+  <p class="info" id="info">Filme werden geladen …</p>
+  <div class="list" id="list"></div>
+  <button id="more" hidden>Mehr Filme laden</button>
+</main>
+<footer>
+  <p>Bewertung = TMDB-Nutzerwertung (★ von 10); IMDb- und Rotten-Tomatoes-Werte sind für diese große Liste nicht einzeln geprüft. Inhaltsangaben stammen von TMDB. Leih- und Kaufpreise sind nicht verifiziert – „Alle Angebote“ öffnet die aktuelle Übersicht. Trailer öffnen auf YouTube.</p>
+  <p>Filmdaten und Poster: TMDB. Diese Seite nutzt die TMDB-API, ist aber nicht von TMDB unterstützt oder zertifiziert. Streaming-Daten: JustWatch (über TMDB), Stand <span id="stand">22.11.2026</span>, Region Deutschland.</p>
+</footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SEC={all:'Alle',surv:'Psycho-Survival',psy:'Psycho-Thriller',thr:'Weitere Thriller'};
+const CHECK='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+let FILMS=[],LOGOS={},seen=new Set(),tab='all',flt=new Set(),shown=0,cur=[];
+const PAGE=30;
+let dbRef=null,saveT=null;
+
+function lsGet(){try{return JSON.parse(localStorage.getItem('tps-seen')||'[]')}catch(e){return[]}}
+function lsSet(){try{localStorage.setItem('tps-seen',JSON.stringify([...seen]))}catch(e){}}
+
+function sprite(ps){if(!ps)return'';const[sh,idx]=ps,c=idx%10,r=Math.floor(idx/10);
+  return `<i style="background-image:url(img/poster-${sh}.jpg);background-size:1000% 1000%;background-position:${c/9*100}% ${r/9*100}%"></i>`}
+function pv(list){return list.map(([n,id])=>`<span class="pv">${LOGOS[id]&&LOGOS[id].startsWith('data:image/')?`<img src="${esc(LOGOS[id])}" alt="">`:''}${esc(n)}</span>`).join('')}
+function yt(t,label){return t?`<a class="btn yt" href="https://www.youtube.com/watch?v=${esc(t[0])}" target="_blank" rel="noopener">▶ ${label}${t[1]?'':' <small style="opacity:.8;font-weight:400">(inoffiziell)</small>'}</a>`:''}
+
+function card(f){
+  const done=seen.has(f.id);
+  const meta=[f.y,f.g.filter(Boolean).slice(0,3).join(', '),f.rt?f.rt+' Min.':'',f.f?'FSK '+f.f:''].filter(Boolean).map(esc).join(' · ');
+  const r=f.v?`<span class="r">★ ${String(f.v.toFixed(1)).replace('.',',')}</span> TMDB${f.n?' ('+f.n.toLocaleString('de-DE')+')':''}`:'';
+  const st=[];
+  st.push(f.fl.length?`<div><b>🟢 Abo:</b>${pv(f.fl)}${f.ch?`<span class="no">+${f.ch} Amazon-Channels</span>`:''}</div>`:'');
+  if(f.fr.length)st.push(`<div><b>🟡 Gratis:</b>${pv(f.fr)}</div>`);
+  if(f.re.length)st.push(`<div><b>🔵 Leihen:</b>${pv(f.re.slice(0,5))}</div>`);
+  if(f.bu.length)st.push(`<div><b>🔵 Kaufen:</b>${pv(f.bu.slice(0,5))}</div>`);
+  if(!f.fl.length&&!f.fr.length&&!f.re.length&&!f.bu.length)st.push('<div class="no">🔴 Laut Daten aktuell nirgends in DE verfügbar</div>');
+  return `<article class="card${done?' done':''}" data-id="${f.id}">
+  <div class="poster"><div class="ph">${esc(f.t)}</div>${sprite(f.ps)}</div>
+  <div>
+    <div class="top"><h2>${esc(f.t)}${f.o&&f.o!==f.t?`<small>${esc(f.o)}</small>`:''}</h2>
+      <label class="chk"><input type="checkbox" data-id="${f.id}"${done?' checked':''} aria-label="${esc(f.t)} geschaut"><span class="box">${CHECK}</span><span>${done?'Geschaut':'Geschaut?'}</span></label></div>
+    <div class="meta"><span class="badge">${SEC[f.s]}</span>${f.wb?'<span class="badge">Wahre Begebenheit</span>':''}${meta}${r?'<br>'+r:''}</div>
+    ${f.ov?`<div class="ov"><p>${esc(f.ov)}</p><button class="more">mehr</button></div>`:'<p class="no">Keine Beschreibung vorhanden.</p>'}
+    <div class="ppl">${f.dr[0]?'Regie: '+esc(f.dr[0]):''}${f.c.length?' · Mit '+f.c.map(esc).join(', '):''}</div>
+    <div class="btns">${yt(f.de,'Trailer DE')}${yt(f.en,'Trailer EN')}${!f.de&&!f.en?'<span class="no">Kein Trailer gefunden</span>':''}<a class="btn" href="${esc(f.jw)}" target="_blank" rel="noopener">Alle Angebote ↗</a></div>
+    <div class="st">${st.join('')}</div>
+  </div></article>`}
+
+function filtered(){
+  const q=$('#q').value.trim().toLowerCase();
+  let a=FILMS.filter(f=>(tab==='all'||f.s===tab)
+    &&(!flt.has('open')||!seen.has(f.id))&&(!flt.has('seen')||seen.has(f.id))
+    &&(!flt.has('abo')||f.fl.length)&&(!flt.has('free')||f.fr.length)&&(!flt.has('true')||f.wb)
+    &&(!q||(f.t+' '+f.o+' '+f.dr.join(' ')+' '+f.c.join(' ')).toLowerCase().includes(q)));
+  const s=$('#sort').value;
+  if(s==='vote')a=[...a].sort((x,y)=>(y.v||0)-(x.v||0));
+  else if(s==='new')a=[...a].sort((x,y)=>y.y-x.y);
+  else if(s==='old')a=[...a].sort((x,y)=>x.y-y.y);
+  else if(s==='az')a=[...a].sort((x,y)=>x.t.localeCompare(y.t,'de'));
+  return a}
+
+function render(){
+  cur=filtered();shown=0;$('#list').innerHTML='';
+  $('#info').textContent=cur.length?`${cur.length} Filme · ${cur.filter(f=>seen.has(f.id)).length} davon geschaut`:'';
+  if(!cur.length)$('#list').innerHTML='<p class="empty">Keine Filme für diese Auswahl.</p>';
+  more()}
+function more(){
+  const part=cur.slice(shown,shown+PAGE);shown+=part.length;
+  $('#list').insertAdjacentHTML('beforeend',part.map(card).join(''));
+  $('#more').hidden=shown>=cur.length}
+function tabs(){
+  $('#tabs').innerHTML=Object.entries(SEC).map(([k,v])=>{const n=k==='all'?FILMS.length:FILMS.filter(f=>f.s===k).length;
+    return `<button class="tab" data-t="${k}" aria-pressed="${k===tab}">${v}<small>${n}</small></button>`}).join('')}
+function progress(){
+  const n=FILMS.filter(f=>seen.has(f.id)).length;
+  $('#seenN').textContent=n;$('#allN').textContent=FILMS.length;$('#bar').style.width=(FILMS.length?n/FILMS.length*100:0)+'%'}
+
+function persist(){
+  lsSet();progress();
+  clearTimeout(saveT);
+  if(!dbRef){$('#save').textContent='Nur in diesem Browser gespeichert';return}
+  $('#save').textContent='Speichert …';
+  saveT=setTimeout(async()=>{try{await dbRef.set({ids:[...seen],at:Date.now()});$('#save').textContent='✓ Gespeichert (alle Geräte)'}
+    catch(e){$('#save').textContent='Speichern fehlgeschlagen – lokal gesichert'}},700)}
+
+$('#list').addEventListener('change',e=>{
+  const c=e.target.closest('input[type=checkbox]');if(!c)return;
+  const id=+c.dataset.id;c.checked?seen.add(id):seen.delete(id);
+  const art=c.closest('.card');art.classList.toggle('done',c.checked);
+  c.parentNode.lastElementChild.textContent=c.checked?'Geschaut':'Geschaut?';
+  persist();
+  $('#info').textContent=`${cur.length} Filme · ${cur.filter(f=>seen.has(f.id)).length} davon geschaut`});
+$('#list').addEventListener('click',e=>{const b=e.target.closest('.more');if(!b)return;const o=b.parentNode.classList.toggle('open');b.textContent=o?'weniger':'mehr'});
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;tab=b.dataset.t;tabs();render();try{location.hash=tab==='all'?'':tab}catch(e){}});
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const f=b.dataset.f;
+  if(flt.has(f))flt.delete(f);else{flt.add(f);if(f==='open')flt.delete('seen');if(f==='seen')flt.delete('open')}
+  document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',flt.has(c.dataset.f)));render()});
+let qt;$('#q').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(render,200)});
+$('#sort').addEventListener('change',render);
+$('#more').addEventListener('click',more);
+const io=new IntersectionObserver(es=>{if(es[0].isIntersecting&&!$('#more').hidden)more()},{rootMargin:'600px'});io.observe($('#more'));
+
+async function connectDb(){
+  try{
+    if(!window.claude||!claude.use){$('#save').textContent='Nur in diesem Browser gespeichert';return}
+    const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+    if(!db||!user){$('#save').textContent='Nur in diesem Browser gespeichert';return}
+    const uid=await user.id();
+    dbRef=db.collection('data/users/'+uid).doc('seen');
+    const snap=await dbRef.get();
+    const data=snap&&typeof snap.data==='function'?snap.data():(snap&&snap.data!==undefined?snap.data:snap);
+    const before=seen.size;
+    (data&&Array.isArray(data.ids)?data.ids:[]).forEach(id=>seen.add(+id));
+    $('#save').textContent='✓ Synchronisiert';
+    if(seen.size!==before){lsSet();progress();render()}
+    if(data===null||data===undefined||(seen.size>(data.ids||[]).length))persist();
+  }catch(e){dbRef=null;$('#save').textContent='Nur in diesem Browser gespeichert'}}
+
+const h=(location.hash||'').slice(1);if(SEC[h])tab=h;
+lsGet().forEach(id=>seen.add(+id));
+fetch('data/films.json').then(r=>r.json()).then(j=>{
+  FILMS=j.films;LOGOS=j.logos||{};$('#stand').textContent=j.stand;
+  tabs();progress();render();connectDb()
+}).catch(()=>{$('#info').textContent='Die Filmliste konnte nicht geladen werden.'});
+}
+</script>
+</body>
+</html>
