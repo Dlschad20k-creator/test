@@ -8,15 +8,16 @@
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: nächtliches Kinoprogramm, knapp und spannend
-   IDEA: eine Abhak-Liste wie ein Filmtagebuch / Videotheken-Regal bei Nacht
+   IDEA: ein gemeinsames Filmtagebuch / Videotheken-Regal bei Nacht
    PICTURE: das Plakat-Regal selbst, jede Karte mit großem Haken
-   COLOUR+TYPE: fast schwarz, Blutrot als Akzent, Grün für „geschaut“; Oswald + Inter
-   LAYOUT: Kopf mit Fortschritt, klebende Filterleiste, Kartenliste */
-:root{color-scheme:dark;--bg:#0b0b0d;--panel:#16161a;--line:#26262c;--ink:#ecebe8;--mut:#9a98a0;--red:#e0262e;--ok:#2fbf71}
+   COLOUR+TYPE: fast schwarz, Blutrot als Akzent, Grün für „geschaut“, Gelb für Fehler; Oswald + Inter
+   LAYOUT: Kopf mit Fortschritt, klebende Menüleiste, Kartenliste */
+:root{color-scheme:dark;--bg:#0b0b0d;--panel:#16161a;--line:#26262c;--ink:#ecebe8;--mut:#9a98a0;--red:#e0262e;--ok:#2fbf71;--warn:#f2b73a}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 a{color:inherit}
-button,select,input{font:inherit;color:inherit}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -30,12 +31,15 @@ button,select,input{font:inherit;color:inherit}
 .bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .4s}
 .cnt{font:600 15px Inter;white-space:nowrap}
 .cnt b{font:700 22px Oswald;color:var(--ok)}
-.save{font-size:13px;color:var(--mut)}
+.mode{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--mut)}
+.pill{border:1px solid var(--line);background:var(--panel);border-radius:20px;padding:6px 12px;min-height:36px;cursor:pointer}
+.pill.edit{border-color:var(--ok);color:var(--ok)}
 </style>
 <header class="hd">
   <h1>Thriller &amp; Psycho-Survival</h1>
-  <p>Alle Thriller aus deinem Filmkatalog plus Survival-Horror – mit Haken für „geschaut“.</p>
-  <div class="prog"><div class="bar"><i id="bar"></i></div><div class="cnt"><b id="seenN">0</b> von <span id="allN">…</span> geschaut</div><span class="save" id="save">Lade …</span></div>
+  <p>514 Thriller und Survival-Filme. Was als geschaut markiert ist und welche Filmfehler eingetragen sind, sieht jeder, der diese Seite öffnet.</p>
+  <div class="prog"><div class="bar"><i id="bar"></i></div><div class="cnt"><b id="seenN">0</b> von <span id="allN">…</span> geschaut</div></div>
+  <div class="mode"><button class="pill" id="modeBtn">👁 Nur ansehen</button><span id="save">Lade gemeinsamen Stand …</span></div>
 </header>
 
 <style>
@@ -44,20 +48,20 @@ button,select,input{font:inherit;color:inherit}
 .tabs::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
 .tab,.chip{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:22px;padding:8px 14px;min-height:40px;cursor:pointer;white-space:nowrap}
 .tab[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+.tab.g[aria-pressed=true]{background:var(--ok);border-color:var(--ok)}
+.tab.w[aria-pressed=true]{background:var(--warn);border-color:var(--warn);color:#1a1300}
+.tab small{opacity:.75;margin-left:4px}
 .chip[aria-pressed=true]{border-color:var(--ink);background:#2a2a30}
 .row2{display:flex;gap:8px;margin:8px 0}
 .row2 input{flex:1;font-size:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px}
 .row2 select{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 10px;min-height:44px;max-width:44%}
-:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.tab small{opacity:.7;margin-left:4px}
 </style>
-<nav class="tools" aria-label="Filter">
+<nav class="tools" aria-label="Menü">
   <div class="tabs" id="tabs"></div>
   <div class="row2"><input id="q" type="search" placeholder="Titel, Regie, Darsteller suchen …" autocomplete="off">
-    <select id="sort" aria-label="Sortierung"><option value="rec">Empfohlen</option><option value="vote">Beste Bewertung</option><option value="new">Neueste zuerst</option><option value="old">Älteste zuerst</option><option value="az">A–Z</option></select></div>
+    <select id="sort" aria-label="Sortierung"><option value="rec">Empfohlen</option><option value="vote">Beste Bewertung</option><option value="new">Neueste zuerst</option><option value="old">Älteste zuerst</option><option value="az">A–Z</option><option value="seen">Zuletzt geschaut</option></select></div>
   <div class="chips" id="chips">
     <button class="chip" data-f="open" aria-pressed="false">Noch nicht geschaut</button>
-    <button class="chip" data-f="seen" aria-pressed="false">Geschaut</button>
     <button class="chip" data-f="abo" aria-pressed="false">Im Abo</button>
     <button class="chip" data-f="free" aria-pressed="false">Kostenlos</button>
     <button class="chip" data-f="true" aria-pressed="false">Wahre Begebenheit</button>
@@ -68,16 +72,16 @@ button,select,input{font:inherit;color:inherit}
 main{padding:16px max(4vw,16px) 40px;max-width:1240px;margin:0 auto}
 .info{color:var(--mut);font-size:14px;margin:0 0 12px}
 .list{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr))}
-.card{display:grid;grid-template-columns:118px minmax(0,1fr);gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;transition:border-color .2s,opacity .2s}
+.card{display:grid;grid-template-columns:118px minmax(0,1fr);gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;transition:border-color .2s}
 .card.done{border-color:rgba(47,191,113,.55)}
-.card.done .poster{opacity:.55}
 .poster{position:relative;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:#222 linear-gradient(160deg,#2c1013,#111);align-self:start}
 .poster .ph{position:absolute;inset:0;display:grid;place-items:center;padding:8px;text-align:center;font:600 13px Oswald;color:#bbb}
 .poster i{position:absolute;inset:0;background-repeat:no-repeat}
+.poster .ok{position:absolute;left:6px;top:6px;background:var(--ok);color:#fff;border-radius:7px;font-size:11px;font-weight:600;padding:2px 6px}
 .top{display:flex;gap:10px;align-items:flex-start}
 .top h2{flex:1;margin:0;font:700 20px/1.15 Oswald;letter-spacing:.01em}
 .top h2 small{display:block;font:400 13px Inter;color:var(--mut);margin-top:3px}
-.chk{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font-size:11px;color:var(--mut);min-width:52px}
+.chk{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font-size:11px;color:var(--mut);min-width:56px;text-align:center}
 .chk input{position:absolute;opacity:0;width:1px;height:1px}
 .box{width:40px;height:40px;border-radius:10px;border:2px solid #55545c;display:grid;place-items:center;transition:all .15s}
 .box svg{width:24px;height:24px;stroke:#fff;stroke-width:3.2;fill:none;opacity:0;transform:scale(.6);transition:all .15s}
@@ -94,16 +98,24 @@ main{padding:16px max(4vw,16px) 40px;max-width:1240px;margin:0 auto}
 .more{background:none;border:0;color:var(--mut);padding:4px 0;cursor:pointer;text-decoration:underline;font-size:13px}
 .ppl{font-size:13px;color:var(--mut);margin:4px 0}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
-.btn{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:6px 12px;border-radius:10px;background:#24242a;text-decoration:none;font-size:13px;font-weight:600}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:6px 12px;border-radius:10px;background:#24242a;text-decoration:none;font-size:13px;font-weight:600;border:0;cursor:pointer}
 .btn.yt{background:var(--red);color:#fff}
+.btn.fx{background:#2b2410;color:var(--warn)}
 .st{border-top:1px solid var(--line);margin-top:8px;padding-top:8px;font-size:13px}
 .st div{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}
 .st b{font-weight:600;white-space:nowrap}
 .pv{display:inline-flex;align-items:center;gap:5px;background:#202026;border-radius:8px;padding:3px 7px 3px 3px;white-space:nowrap}
 .pv img{width:20px;height:20px;border-radius:5px}
 .no{color:var(--mut)}
+.errs{margin-top:8px;border:1px solid #4a3a12;background:#1c170a;border-radius:12px;padding:8px 10px;font-size:13px}
+.errs h3{margin:0 0 4px;font:600 13px Inter;color:var(--warn)}
+.errs ul{margin:0;padding-left:18px}
+.errs li{margin:3px 0}
+.errs time{color:var(--warn);font-variant-numeric:tabular-nums;margin-right:6px;white-space:nowrap}
+.errs .del{background:none;border:0;color:var(--mut);cursor:pointer;font-size:12px;text-decoration:underline;padding:0 4px}
+.when{font-size:12px;color:var(--ok);margin-top:2px}
 @media(max-width:520px){.card{grid-template-columns:92px minmax(0,1fr);gap:11px;padding:10px}.top h2{font-size:18px}}
-#more{display:block;margin:20px auto;min-height:44px;padding:0 22px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+#more[hidden]{display:none}#more{display:block;margin:20px auto;min-height:44px;padding:0 22px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
 .empty{padding:40px 0;text-align:center;color:var(--mut)}
 footer{border-top:1px solid var(--line);padding:22px max(4vw,16px) 40px;color:var(--mut);font-size:12px;max-width:1240px;margin:0 auto}
 </style>
@@ -112,6 +124,26 @@ footer{border-top:1px solid var(--line);padding:22px max(4vw,16px) 40px;color:va
   <div class="list" id="list"></div>
   <button id="more" hidden>Mehr Filme laden</button>
 </main>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.65);display:none;align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.sheet>div{background:#17171c;border:1px solid var(--line);border-radius:18px 18px 0 0;width:min(560px,100%);max-height:90vh;overflow:auto;padding:20px max(4vw,18px) 24px}
+@media(min-width:700px){.sheet{align-items:center}.sheet>div{border-radius:18px}}
+.sheet h2{font:700 22px Oswald;margin:0 0 6px}
+.sheet p{color:var(--mut);margin:0 0 12px;font-size:14px}
+.sheet label{display:block;font-size:13px;margin:10px 0 4px;font-weight:600}
+.sheet input,.sheet textarea{width:100%;font-size:16px;background:#0f0f12;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.sheet textarea{min-height:110px;resize:vertical}
+.sheet ol{padding-left:20px;font-size:14px;color:var(--ink)}
+.sheet ol li{margin:4px 0}
+.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.acts .btn{min-height:44px;padding:0 18px}
+.acts .pri{background:var(--ok);color:#fff}
+.msg{font-size:13px;margin-top:8px;color:var(--warn)}
+</style>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"><div id="sheetBody"></div></div>
+
 <footer>
   <p>Bewertung = TMDB-Nutzerwertung (★ von 10); IMDb- und Rotten-Tomatoes-Werte sind für diese große Liste nicht einzeln geprüft. Inhaltsangaben stammen von TMDB. Leih- und Kaufpreise sind nicht verifiziert – „Alle Angebote“ öffnet die aktuelle Übersicht. Trailer öffnen auf YouTube.</p>
   <p>Filmdaten und Poster: TMDB. Diese Seite nutzt die TMDB-API, ist aber nicht von TMDB unterstützt oder zertifiziert. Streaming-Daten: JustWatch (über TMDB), Stand <span id="stand">22.11.2026</span>, Region Deutschland.</p>
@@ -121,118 +153,207 @@ footer{border-top:1px solid var(--line);padding:22px max(4vw,16px) 40px;color:va
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const SEC={all:'Alle',surv:'Psycho-Survival',psy:'Psycho-Thriller',thr:'Weitere Thriller'};
+const SEC={all:'Alle',surv:'Psycho-Survival',psy:'Psycho-Thriller',thr:'Weitere Thriller',seen:'✓ Geschaut',err:'⚠ Filmfehler'};
 const CHECK='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-let FILMS=[],LOGOS={},seen=new Set(),tab='all',flt=new Set(),shown=0,cur=[];
 const PAGE=30;
-let dbRef=null,saveT=null;
+/* GitHub-Speicher: Repo und Datei */
+const GH=(()=>{const h=location.hostname,p=location.pathname.split('/').filter(Boolean);
+  const owner=h.endsWith('.github.io')?h.split('.')[0]:'Dlschad20k-creator';
+  const repo=h.endsWith('.github.io')&&p.length?p[0]:'test';
+  return {owner,repo,path:'thriller/data/state.json',branch:'main'}})();
+const API=`https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${GH.path}`;
 
-function lsGet(){try{return JSON.parse(localStorage.getItem('tps-seen')||'[]')}catch(e){return[]}}
-function lsSet(){try{localStorage.setItem('tps-seen',JSON.stringify([...seen]))}catch(e){}}
+let FILMS=[],BY={},LOGOS={},S={seen:{},errors:{}},tab='all',flt=new Set(),shown=0,cur=[];
+let store=null,canEdit=false,sha=null,saveT=null,saving=false,dirty=false;
 
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,'')),c=>c.charCodeAt(0)));
+const b64e=s=>{const b=new TextEncoder().encode(s);let r='';for(let i=0;i<b.length;i+=8192)r+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(r)};
+const norm=x=>({seen:(x&&typeof x.seen==='object'&&x.seen)||{},errors:(x&&typeof x.errors==='object'&&x.errors)||{}});
+const fmtD=iso=>{try{return new Date(iso).toLocaleDateString('de-DE',{day:'numeric',month:'short',year:'numeric'})}catch(e){return''}};
+const status=t=>{$('#save').textContent=t};
+
+/* ---------- Speicher: Claude-Datenbank (in Claude) oder GitHub (online) ---------- */
+async function claudeStore(){
+  try{
+    if(!window.claude||!claude.use)return null;
+    const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+    if(!db)return null;
+    const ref=db.doc('shared/state');
+    return {kind:'claude',owner:true,
+      async load(){const s=await ref.get();const d=s&&typeof s.data==='function'?s.data():(s&&s.data!==undefined?s.data:s);return norm(d)},
+      async save(st){await ref.set(st)},
+      watch(cb){try{ref.onSnapshot&&ref.onSnapshot(s=>{const d=s&&typeof s.data==='function'?s.data():s;if(d)cb(norm(d))})}catch(e){}}}
+  }catch(e){return null}}
+function githubStore(){
+  return {kind:'github',
+    async load(){
+      try{const r=await fetch(API+'?ref='+GH.branch+'&t='+Date.now(),{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
+        if(r.ok){const j=await r.json();sha=j.sha;return norm(JSON.parse(b64d(j.content)))}
+        if(r.status===404){sha=null;return norm({})}
+      }catch(e){}
+      const r2=await fetch('data/state.json?t='+Date.now(),{cache:'no-store'});return norm(r2.ok?await r2.json():{})},
+    async save(st,retry=true){
+      const tok=lsGet('tps-gh-token');if(!tok)throw new Error('kein Schlüssel');
+      const body={message:'Filmliste: Stand aktualisiert',content:b64e(JSON.stringify(st,null,1)),branch:GH.branch};if(sha)body.sha=sha;
+      const r=await fetch(API,{method:'PUT',headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify(body)});
+      if(r.ok){sha=(await r.json()).content.sha;return}
+      if((r.status===409||r.status===422)&&retry){await this.load();await this.save(st,false);return}
+      if(r.status===401||r.status===403)throw new Error('Schlüssel ungültig oder ohne Schreibrecht');
+      throw new Error('GitHub-Fehler '+r.status)}}}
+function queueSave(){
+  if(!canEdit)return;dirty=true;status('Speichert …');clearTimeout(saveT);
+  saveT=setTimeout(async function run(){
+    if(saving){saveT=setTimeout(run,800);return}
+    saving=true;dirty=false;
+    try{await store.save({seen:S.seen,errors:S.errors});status(store.kind==='github'?'✓ Gespeichert – für alle sichtbar':'✓ Gespeichert')}
+    catch(e){const m=String(e&&e.message||e);status('⚠ Nicht gespeichert: '+m);if(m.includes('Schlüssel')||store.kind==='claude')setEdit(false)}
+    saving=false;if(dirty)queueSave()},1200)}
+
+/* ---------- Darstellung ---------- */
 function sprite(ps){if(!ps)return'';const[sh,idx]=ps,c=idx%10,r=Math.floor(idx/10);
   return `<i style="background-image:url(img/poster-${sh}.jpg);background-size:1000% 1000%;background-position:${c/9*100}% ${r/9*100}%"></i>`}
 function pv(list){return list.map(([n,id])=>`<span class="pv">${LOGOS[id]&&LOGOS[id].startsWith('data:image/')?`<img src="${esc(LOGOS[id])}" alt="">`:''}${esc(n)}</span>`).join('')}
 function yt(t,label){return t?`<a class="btn yt" href="https://www.youtube.com/watch?v=${esc(t[0])}" target="_blank" rel="noopener">▶ ${label}${t[1]?'':' <small style="opacity:.8;font-weight:400">(inoffiziell)</small>'}</a>`:''}
-
+function errHTML(f){const list=S.errors[f.id]||[];if(!list.length)return'';
+  return `<div class="errs"><h3>⚠ Filmfehler (${list.length})</h3><ul>${list.map((e,i)=>`<li>${e.t?`<time>${esc(e.t)}</time>`:''}${esc(e.text)}${canEdit?` <button class="del" data-del="${f.id}:${i}">löschen</button>`:''}</li>`).join('')}</ul></div>`}
 function card(f){
-  const done=seen.has(f.id);
+  const when=S.seen[f.id],done=!!when;
   const meta=[f.y,f.g.filter(Boolean).slice(0,3).join(', '),f.rt?f.rt+' Min.':'',f.f?'FSK '+f.f:''].filter(Boolean).map(esc).join(' · ');
   const r=f.v?`<span class="r">★ ${String(f.v.toFixed(1)).replace('.',',')}</span> TMDB${f.n?' ('+f.n.toLocaleString('de-DE')+')':''}`:'';
   const st=[];
-  st.push(f.fl.length?`<div><b>🟢 Abo:</b>${pv(f.fl)}${f.ch?`<span class="no">+${f.ch} Amazon-Channels</span>`:''}</div>`:'');
+  if(f.fl.length)st.push(`<div><b>🟢 Abo:</b>${pv(f.fl)}${f.ch?`<span class="no">+${f.ch} Amazon-Channels</span>`:''}</div>`);
   if(f.fr.length)st.push(`<div><b>🟡 Gratis:</b>${pv(f.fr)}</div>`);
   if(f.re.length)st.push(`<div><b>🔵 Leihen:</b>${pv(f.re.slice(0,5))}</div>`);
   if(f.bu.length)st.push(`<div><b>🔵 Kaufen:</b>${pv(f.bu.slice(0,5))}</div>`);
-  if(!f.fl.length&&!f.fr.length&&!f.re.length&&!f.bu.length)st.push('<div class="no">🔴 Laut Daten aktuell nirgends in DE verfügbar</div>');
+  if(!st.length)st.push('<div class="no">🔴 Laut Daten aktuell nirgends in DE verfügbar</div>');
   return `<article class="card${done?' done':''}" data-id="${f.id}">
-  <div class="poster"><div class="ph">${esc(f.t)}</div>${sprite(f.ps)}</div>
+  <div class="poster"><div class="ph">${esc(f.t)}</div>${sprite(f.ps)}${done?'<span class="ok">✓ Geschaut</span>':''}</div>
   <div>
     <div class="top"><h2>${esc(f.t)}${f.o&&f.o!==f.t?`<small>${esc(f.o)}</small>`:''}</h2>
       <label class="chk"><input type="checkbox" data-id="${f.id}"${done?' checked':''} aria-label="${esc(f.t)} geschaut"><span class="box">${CHECK}</span><span>${done?'Geschaut':'Geschaut?'}</span></label></div>
+    ${done&&typeof when==='string'?`<div class="when">✓ Geschaut am ${esc(fmtD(when))}</div>`:''}
     <div class="meta"><span class="badge">${SEC[f.s]}</span>${f.wb?'<span class="badge">Wahre Begebenheit</span>':''}${meta}${r?'<br>'+r:''}</div>
     ${f.ov?`<div class="ov"><p>${esc(f.ov)}</p><button class="more">mehr</button></div>`:'<p class="no">Keine Beschreibung vorhanden.</p>'}
     <div class="ppl">${f.dr[0]?'Regie: '+esc(f.dr[0]):''}${f.c.length?' · Mit '+f.c.map(esc).join(', '):''}</div>
-    <div class="btns">${yt(f.de,'Trailer DE')}${yt(f.en,'Trailer EN')}${!f.de&&!f.en?'<span class="no">Kein Trailer gefunden</span>':''}<a class="btn" href="${esc(f.jw)}" target="_blank" rel="noopener">Alle Angebote ↗</a></div>
+    <div class="btns">${yt(f.de,'Trailer DE')}${yt(f.en,'Trailer EN')}${!f.de&&!f.en?'<span class="no">Kein Trailer gefunden</span>':''}<a class="btn" href="${esc(f.jw)}" target="_blank" rel="noopener">Alle Angebote ↗</a><button class="btn fx" data-err="${f.id}">⚠ Filmfehler melden</button></div>
+    ${errHTML(f)}
     <div class="st">${st.join('')}</div>
   </div></article>`}
 
 function filtered(){
   const q=$('#q').value.trim().toLowerCase();
-  let a=FILMS.filter(f=>(tab==='all'||f.s===tab)
-    &&(!flt.has('open')||!seen.has(f.id))&&(!flt.has('seen')||seen.has(f.id))
-    &&(!flt.has('abo')||f.fl.length)&&(!flt.has('free')||f.fr.length)&&(!flt.has('true')||f.wb)
+  let a=FILMS.filter(f=>(tab==='all'||(tab==='seen'?S.seen[f.id]:tab==='err'?(S.errors[f.id]||[]).length:f.s===tab))
+    &&(!flt.has('open')||!S.seen[f.id])&&(!flt.has('abo')||f.fl.length)&&(!flt.has('free')||f.fr.length)&&(!flt.has('true')||f.wb)
     &&(!q||(f.t+' '+f.o+' '+f.dr.join(' ')+' '+f.c.join(' ')).toLowerCase().includes(q)));
-  const s=$('#sort').value;
+  let s=$('#sort').value;if(tab==='seen'&&s==='rec')s='seen';
+  const ts=f=>typeof S.seen[f.id]==='string'?S.seen[f.id]:'';
   if(s==='vote')a=[...a].sort((x,y)=>(y.v||0)-(x.v||0));
   else if(s==='new')a=[...a].sort((x,y)=>y.y-x.y);
   else if(s==='old')a=[...a].sort((x,y)=>x.y-y.y);
   else if(s==='az')a=[...a].sort((x,y)=>x.t.localeCompare(y.t,'de'));
+  else if(s==='seen')a=[...a].sort((x,y)=>ts(y).localeCompare(ts(x)));
   return a}
-
-function render(){
-  cur=filtered();shown=0;$('#list').innerHTML='';
-  $('#info').textContent=cur.length?`${cur.length} Filme · ${cur.filter(f=>seen.has(f.id)).length} davon geschaut`:'';
-  if(!cur.length)$('#list').innerHTML='<p class="empty">Keine Filme für diese Auswahl.</p>';
-  more()}
-function more(){
-  const part=cur.slice(shown,shown+PAGE);shown+=part.length;
-  $('#list').insertAdjacentHTML('beforeend',part.map(card).join(''));
-  $('#more').hidden=shown>=cur.length}
+function info(){const n=cur.filter(f=>S.seen[f.id]).length;
+  $('#info').textContent=cur.length?(tab==='seen'?`${cur.length} geschaute Filme`:tab==='err'?`${cur.length} Filme mit eingetragenen Fehlern`:`${cur.length} Filme · ${n} davon geschaut`):''}
+function render(keep){
+  const y=window.scrollY,want=keep?Math.max(shown,PAGE):PAGE;
+  cur=filtered();shown=0;$('#list').innerHTML='';info();
+  if(!cur.length)$('#list').innerHTML=`<p class="empty">${tab==='seen'?'Noch nichts als geschaut markiert.':tab==='err'?'Noch keine Filmfehler eingetragen.':'Keine Filme für diese Auswahl.'}</p>`;
+  while(shown<Math.min(want,cur.length))more();
+  if(!cur.length)$('#more').hidden=true;
+  if(keep)window.scrollTo(0,y)}
+function more(){const part=cur.slice(shown,shown+PAGE);shown+=part.length;
+  $('#list').insertAdjacentHTML('beforeend',part.map(card).join(''));$('#more').hidden=shown>=cur.length}
 function tabs(){
-  $('#tabs').innerHTML=Object.entries(SEC).map(([k,v])=>{const n=k==='all'?FILMS.length:FILMS.filter(f=>f.s===k).length;
-    return `<button class="tab" data-t="${k}" aria-pressed="${k===tab}">${v}<small>${n}</small></button>`}).join('')}
-function progress(){
-  const n=FILMS.filter(f=>seen.has(f.id)).length;
+  const n={all:FILMS.length,seen:Object.keys(S.seen).filter(k=>BY[k]).length,err:Object.keys(S.errors).filter(k=>(S.errors[k]||[]).length&&BY[k]).length};
+  for(const k of['surv','psy','thr'])n[k]=FILMS.filter(f=>f.s===k).length;
+  $('#tabs').innerHTML=Object.entries(SEC).map(([k,v])=>`<button class="tab${k==='seen'?' g':k==='err'?' w':''}" data-t="${k}" aria-pressed="${k===tab}">${v}<small>${n[k]}</small></button>`).join('')}
+function progress(){const n=Object.keys(S.seen).filter(k=>BY[k]).length;
   $('#seenN').textContent=n;$('#allN').textContent=FILMS.length;$('#bar').style.width=(FILMS.length?n/FILMS.length*100:0)+'%'}
+function refreshCard(id){const old=document.querySelector(`.card[data-id="${id}"]`);if(old&&BY[id])old.outerHTML=card(BY[id]);tabs();progress();info()}
 
-function persist(){
-  lsSet();progress();
-  clearTimeout(saveT);
-  if(!dbRef){$('#save').textContent='Nur in diesem Browser gespeichert';return}
-  $('#save').textContent='Speichert …';
-  saveT=setTimeout(async()=>{try{await dbRef.set({ids:[...seen],at:Date.now()});$('#save').textContent='✓ Gespeichert (alle Geräte)'}
-    catch(e){$('#save').textContent='Speichern fehlgeschlagen – lokal gesichert'}},700)}
+/* ---------- Dialoge ---------- */
+function openSheet(html,bind){$('#sheetBody').innerHTML=html;$('#sheet').classList.add('on');bind&&bind($('#sheetBody'));
+  const f=$('#sheetBody').querySelector('input,textarea');f&&setTimeout(()=>f.focus(),50)}
+function closeSheet(){$('#sheet').classList.remove('on')}
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'||e.target.closest('[data-close]'))closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 
+function askEdit(then){
+  if(store&&store.kind==='claude'){openSheet(`<h2>Nur ansehen</h2><p>Ändern kann hier nur der Besitzer dieser Seite.</p><div class="acts"><button class="btn" data-close>OK</button></div>`);return}
+  openSheet(`<h2>Bearbeiten freischalten</h2>
+  <p>Damit deine Haken und Filmfehler für alle gespeichert werden, braucht die Seite einmalig einen GitHub-Schlüssel mit Schreibrecht für das Repo <b>${esc(GH.owner)}/${esc(GH.repo)}</b>. Er bleibt nur in diesem Browser gespeichert. Alle anderen können weiterhin nur ansehen.</p>
+  <ol><li>Öffne <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com → Fine-grained token</a>.</li>
+  <li>Bei „Repository access“: <b>Only select repositories</b> → <b>${esc(GH.repo)}</b>.</li>
+  <li>Bei „Permissions“: <b>Contents → Read and write</b>.</li>
+  <li>Token erstellen, kopieren und hier einfügen.</li></ol>
+  <label for="tok">GitHub-Schlüssel</label><input id="tok" type="password" autocomplete="off" placeholder="github_pat_…">
+  <div class="msg" id="tokMsg"></div>
+  <div class="acts"><button class="btn" data-close>Abbrechen</button><button class="btn pri" id="tokOk">Freischalten</button></div>`,s=>{
+    s.querySelector('#tokOk').onclick=async()=>{const t=s.querySelector('#tok').value.trim();const m=s.querySelector('#tokMsg');
+      if(!t){m.textContent='Bitte den Schlüssel einfügen.';return}
+      m.textContent='Prüfe …';
+      try{const r=await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}`,{headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github+json'}});
+        const j=r.ok?await r.json():null;
+        if(!j||!(j.permissions&&(j.permissions.push||j.permissions.admin))){m.textContent='Dieser Schlüssel hat kein Schreibrecht für das Repo.';return}
+        lsSet('tps-gh-token',t);setEdit(true);closeSheet();status('✏️ Bearbeiten freigeschaltet');then&&then()}
+      catch(e){m.textContent='Prüfung fehlgeschlagen – Internetverbindung?'}}})}
+function setEdit(on){canEdit=on;const b=$('#modeBtn');b.textContent=on?'✏️ Bearbeiten an':'👁 Nur ansehen';b.classList.toggle('edit',on);render(true)}
+$('#modeBtn').addEventListener('click',()=>{
+  if(!canEdit){askEdit();return}
+  if(store.kind==='github')openSheet(`<h2>Bearbeiten ist an</h2><p>Deine Änderungen werden im Repo gespeichert und sind für alle sichtbar.</p><div class="acts"><button class="btn" id="logout">Schlüssel entfernen</button><button class="btn pri" data-close>OK</button></div>`,s=>{
+    s.querySelector('#logout').onclick=()=>{lsSet('tps-gh-token',null);setEdit(false);closeSheet();status('Nur ansehen')}});
+  else openSheet(`<h2>Bearbeiten ist an</h2><p>Du bist der Besitzer – deine Änderungen sehen alle, mit denen die Seite geteilt ist.</p><div class="acts"><button class="btn pri" data-close>OK</button></div>`)});
+
+function errSheet(id){const f=BY[id];if(!f)return;
+  if(!canEdit){askEdit(()=>errSheet(id));return}
+  openSheet(`<h2>Filmfehler melden</h2><p>${esc(f.t)} (${f.y})</p>
+  <label for="et">Zeit im Film (optional)</label><input id="et" inputmode="numeric" placeholder="z. B. 1:23:45 oder 42:10" maxlength="12">
+  <label for="ex">Was ist falsch?</label><textarea id="ex" maxlength="600" placeholder="z. B. Glas ist erst voll, im nächsten Bild leer"></textarea>
+  <div class="msg" id="eMsg"></div>
+  <div class="acts"><button class="btn" data-close>Abbrechen</button><button class="btn pri" id="eOk">Speichern</button></div>`,s=>{
+    s.querySelector('#eOk').onclick=()=>{const text=s.querySelector('#ex').value.trim(),t=s.querySelector('#et').value.trim();
+      if(!text){s.querySelector('#eMsg').textContent='Bitte beschreibe den Fehler.';return}
+      (S.errors[id]=S.errors[id]||[]).push({t,text,at:new Date().toISOString()});
+      closeSheet();refreshCard(id);queueSave()}})}
+
+/* ---------- Ereignisse ---------- */
+$('#list').addEventListener('click',e=>{
+  const c=e.target.closest('input[type=checkbox]');
+  if(c&&!canEdit){e.preventDefault();askEdit();return}
+  const m=e.target.closest('.more');if(m){const o=m.parentNode.classList.toggle('open');m.textContent=o?'weniger':'mehr';return}
+  const er=e.target.closest('[data-err]');if(er){errSheet(+er.dataset.err);return}
+  const d=e.target.closest('[data-del]');if(d&&canEdit){const[id,i]=d.dataset.del.split(':').map(Number);
+    const l=S.errors[id]||[];l.splice(i,1);if(!l.length)delete S.errors[id];refreshCard(id);queueSave();if(tab==='err')render(true)}});
 $('#list').addEventListener('change',e=>{
-  const c=e.target.closest('input[type=checkbox]');if(!c)return;
-  const id=+c.dataset.id;c.checked?seen.add(id):seen.delete(id);
-  const art=c.closest('.card');art.classList.toggle('done',c.checked);
-  c.parentNode.lastElementChild.textContent=c.checked?'Geschaut':'Geschaut?';
-  persist();
-  $('#info').textContent=`${cur.length} Filme · ${cur.filter(f=>seen.has(f.id)).length} davon geschaut`});
-$('#list').addEventListener('click',e=>{const b=e.target.closest('.more');if(!b)return;const o=b.parentNode.classList.toggle('open');b.textContent=o?'weniger':'mehr'});
-$('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;tab=b.dataset.t;tabs();render();try{location.hash=tab==='all'?'':tab}catch(e){}});
-$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const f=b.dataset.f;
-  if(flt.has(f))flt.delete(f);else{flt.add(f);if(f==='open')flt.delete('seen');if(f==='seen')flt.delete('open')}
+  const c=e.target.closest('input[type=checkbox]');if(!c||!canEdit)return;
+  const id=+c.dataset.id;if(c.checked)S.seen[id]=new Date().toISOString();else delete S.seen[id];
+  queueSave();if(tab==='seen'&&!c.checked)render(true);else refreshCard(id)});
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b)return;tab=b.dataset.t;tabs();render();try{history.replaceState(null,'',tab==='all'?location.pathname:'#'+tab)}catch(x){}});
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const f=b.dataset.f;flt.has(f)?flt.delete(f):flt.add(f);
   document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',flt.has(c.dataset.f)));render()});
 let qt;$('#q').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(render,200)});
-$('#sort').addEventListener('change',render);
+$('#sort').addEventListener('change',()=>render());
 $('#more').addEventListener('click',more);
 const io=new IntersectionObserver(es=>{if(es[0].isIntersecting&&!$('#more').hidden)more()},{rootMargin:'600px'});io.observe($('#more'));
 
-async function connectDb(){
-  try{
-    if(!window.claude||!claude.use){$('#save').textContent='Nur in diesem Browser gespeichert';return}
-    const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
-    if(!db||!user){$('#save').textContent='Nur in diesem Browser gespeichert';return}
-    const uid=await user.id();
-    dbRef=db.collection('data/users/'+uid).doc('seen');
-    const snap=await dbRef.get();
-    const data=snap&&typeof snap.data==='function'?snap.data():(snap&&snap.data!==undefined?snap.data:snap);
-    const before=seen.size;
-    (data&&Array.isArray(data.ids)?data.ids:[]).forEach(id=>seen.add(+id));
-    $('#save').textContent='✓ Synchronisiert';
-    if(seen.size!==before){lsSet();progress();render()}
-    if(data===null||data===undefined||(seen.size>(data.ids||[]).length))persist();
-  }catch(e){dbRef=null;$('#save').textContent='Nur in diesem Browser gespeichert'}}
-
-const h=(location.hash||'').slice(1);if(SEC[h])tab=h;
-lsGet().forEach(id=>seen.add(+id));
-fetch('data/films.json').then(r=>r.json()).then(j=>{
-  FILMS=j.films;LOGOS=j.logos||{};$('#stand').textContent=j.stand;
-  tabs();progress();render();connectDb()
-}).catch(()=>{$('#info').textContent='Die Filmliste konnte nicht geladen werden.'});
+/* ---------- Start ---------- */
+async function start(){
+  const h=(location.hash||'').slice(1);if(SEC[h])tab=h;
+  const j=await (await fetch('data/films.json')).json();
+  FILMS=j.films;LOGOS=j.logos||{};BY=Object.fromEntries(FILMS.map(f=>[f.id,f]));$('#stand').textContent=j.stand;
+  tabs();progress();render();
+  store=(await claudeStore())||githubStore();
+  try{S=await store.load();status(store.kind==='github'?'Gemeinsamer Stand geladen':'Stand geladen')}catch(e){status('Gemeinsamer Stand konnte nicht geladen werden')}
+  if(store.kind==='claude'){canEdit=!!store.owner;store.watch(st=>{if(!saving&&!dirty){S=st;render(true);tabs();progress()}})}
+  else canEdit=!!lsGet('tps-gh-token');
+  setEdit(canEdit);tabs();progress();
+  if(store.kind==='github')setInterval(async()=>{if(document.hidden||saving||dirty||$('#sheet').classList.contains('on'))return;
+    try{const st=await store.load();if(JSON.stringify(st)!==JSON.stringify(S)){S=st;render(true);tabs();progress()}}catch(e){}},120000);
+}
+start().catch(()=>{$('#info').textContent='Die Filmliste konnte nicht geladen werden.'});
 }
 </script>
 </body>
